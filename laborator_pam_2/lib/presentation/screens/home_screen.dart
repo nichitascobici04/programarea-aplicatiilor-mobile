@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../domain/entities/fitness_entities.dart';
 import '../cubit/fitness_cubit.dart';
 import '../cubit/fitness_state.dart';
-import '../models/fitness_data_model.dart';
+import '../widgets/add_workout_dialog.dart';
 import '../widgets/featured_plan_card.dart';
 import '../widgets/workout_program_card.dart';
 import 'gym_details_screen.dart';
@@ -24,18 +25,18 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  void _openGymDetails(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const GymDetailsScreen()),
-    );
-  }
-
-  void _openProgramDetails(BuildContext context, WorkoutProgramItem program) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => WorkoutDetailScreen(programId: program.id),
+  void _openAddDialog(BuildContext context, FitnessCubit cubit) {
+    showDialog(
+      context: context,
+      builder: (_) => AddWorkoutDialog(
+        onSubmit: (title, calories, durationMinutes, isPro) async {
+          await cubit.addWorkoutProgram(
+            title: title,
+            calories: calories,
+            durationMinutes: durationMinutes,
+            isPro: isPro,
+          );
+        },
       ),
     );
   }
@@ -44,6 +45,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: const Color(0xFF20C766),
+        foregroundColor: Colors.white,
+        onPressed: () => _openAddDialog(context, context.read<FitnessCubit>()),
+        child: const Icon(Icons.add),
+      ),
       body: SafeArea(
         child: BlocBuilder<FitnessCubit, FitnessState>(
           builder: (context, state) {
@@ -56,10 +63,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     CircularProgressIndicator(color: Color(0xFF20C766)),
                     SizedBox(height: 14),
-                    Text(
-                      'Se încarcă datele din lab_v3.json...',
-                      style: TextStyle(color: Colors.grey, fontSize: 14),
-                    ),
+                    Text('Se preiau datele prin HTTP...',
+                        style: TextStyle(color: Colors.grey)),
                   ],
                 ),
               );
@@ -75,17 +80,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       const Icon(Icons.error_outline,
                           color: Color(0xFFFF3B30), size: 54),
                       const SizedBox(height: 12),
-                      Text(
-                        state.errorMessage,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
+                      Text(state.errorMessage, textAlign: TextAlign.center),
                       const SizedBox(height: 18),
                       ElevatedButton.icon(
-                        onPressed: () => cubit.loadData(),
+                        onPressed: () => cubit.loadDashboard(),
                         icon: const Icon(Icons.refresh),
                         label: const Text('Reîncearcă'),
                         style: ElevatedButton.styleFrom(
@@ -99,40 +97,29 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             }
 
-            final FitnessAppData appData = (state is FitnessSuccess)
-                ? state.appData
-                : (state as FitnessEmpty).appData;
-
-            final header = appData.homePage.header;
-            final challenge = appData.homePage.todaysChallenge;
-            final featuredPlans = appData.homePage.featuredPlans;
-            final filters = appData.homePage.workoutPrograms.filters;
-            final gymInfo = appData.gymDetailsPage.gym;
+            final dashboard = (state is FitnessSuccess)
+                ? state.dashboard
+                : (state as FitnessEmpty).dashboard;
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
+              padding:
+              const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header din JSON (`date`, `greeting`, `hasUnread`)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            header.date,
-                            style: const TextStyle(color: Colors.grey, fontSize: 13),
-                          ),
+                          Text(dashboard.header.date,
+                              style: const TextStyle(
+                                  color: Colors.grey, fontSize: 13)),
                           const SizedBox(height: 4),
-                          Text(
-                            header.greeting,
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          Text(dashboard.header.greeting,
+                              style: const TextStyle(
+                                  fontSize: 22, fontWeight: FontWeight.bold)),
                         ],
                       ),
                       Row(
@@ -166,21 +153,19 @@ class _HomeScreenState extends State<HomeScreen> {
                           const SizedBox(width: 8),
                           PopupMenuButton<String>(
                             onSelected: (value) {
-                              if (value == 'reload') {
-                                cubit.loadData();
+                              if (value == 'refresh') {
+                                cubit.loadDashboard();
                               } else if (value == 'error') {
-                                cubit.loadData(simulateError: true);
+                                cubit.loadDashboard(simulateError: true);
                               }
                             },
-                            itemBuilder: (context) => const [
+                            itemBuilder: (_) => const [
                               PopupMenuItem(
-                                value: 'reload',
-                                child: Text('Reîncarcă JSON'),
-                              ),
+                                  value: 'refresh',
+                                  child: Text('Sincronizare REST API')),
                               PopupMenuItem(
-                                value: 'error',
-                                child: Text('Simulează stare Error'),
-                              ),
+                                  value: 'error',
+                                  child: Text('Simulează eroare HTTP')),
                             ],
                             child: Container(
                               padding: const EdgeInsets.all(8),
@@ -191,7 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: Stack(
                                 children: [
                                   const Icon(Icons.notifications_none, size: 22),
-                                  if (header.hasUnread)
+                                  if (dashboard.header.hasUnreadNotifications)
                                     Positioned(
                                       right: 0,
                                       top: 0,
@@ -213,24 +198,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-
-                  // Bara de căutare
                   TextField(
                     controller: _searchController,
                     onChanged: cubit.updateSearchQuery,
                     decoration: InputDecoration(
-                      hintText: 'Caută program de antrenament...',
-                      hintStyle: const TextStyle(color: Colors.grey, fontSize: 13),
+                      hintText: 'Caută program...',
                       prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                      suffixIcon: state.searchQuery.isNotEmpty
-                          ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          cubit.updateSearchQuery('');
-                        },
-                      )
-                          : null,
                       filled: true,
                       fillColor: const Color(0xFFF8F9FA),
                       contentPadding: const EdgeInsets.symmetric(vertical: 0),
@@ -238,15 +211,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide(color: Colors.grey.shade200),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(color: Colors.grey.shade200),
-                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  // Card: Today's Challenge din JSON
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(20),
@@ -260,19 +227,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              challenge.title,
-                              style: const TextStyle(color: Colors.grey, fontSize: 13),
-                            ),
+                            Text(dashboard.challenge.title,
+                                style: const TextStyle(
+                                    color: Colors.grey, fontSize: 13)),
                             const SizedBox(height: 6),
-                            Text(
-                              challenge.activity,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
+                            Text(dashboard.challenge.activity,
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold)),
                           ],
                         ),
                         Stack(
@@ -282,21 +245,19 @@ class _HomeScreenState extends State<HomeScreen> {
                               width: 50,
                               height: 50,
                               child: CircularProgressIndicator(
-                                value: challenge.progress,
+                                value: dashboard.challenge.progress,
                                 strokeWidth: 5,
                                 backgroundColor: Colors.white24,
                                 valueColor: const AlwaysStoppedAnimation<Color>(
-                                  Color(0xFF20C766),
-                                ),
+                                    Color(0xFF20C766)),
                               ),
                             ),
                             Text(
-                              '${challenge.completed}/${challenge.total}',
+                              '${dashboard.challenge.completed}/${dashboard.challenge.total}',
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                              ),
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold),
                             ),
                           ],
                         ),
@@ -304,25 +265,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 22),
-
-                  // Featured Plan din JSON (navighează către fitnessGymDetailsPage)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Featured Plan',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
+                      const Text('Featured Plan',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold)),
                       TextButton(
-                        onPressed: () => _openGymDetails(context),
-                        child: Text(
-                          gymInfo.name,
-                          style: const TextStyle(
-                            color: Color(0xFF20C766),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const GymDetailsScreen()),
                         ),
+                        child: Text(dashboard.gymDetails.name,
+                            style: const TextStyle(
+                                color: Color(0xFF20C766), fontSize: 12)),
                       ),
                     ],
                   ),
@@ -331,89 +288,70 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 160,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
-                      itemCount: featuredPlans.length,
+                      itemCount: dashboard.featuredPlans.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 15),
                       itemBuilder: (context, index) {
-                        final plan = featuredPlans[index];
+                        final FeaturedPlanEntity plan =
+                        dashboard.featuredPlans[index];
                         return FeaturedPlanCard(
                           plan: plan,
-                          onTap: () => _openGymDetails(context),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const GymDetailsScreen()),
+                          ),
                         );
                       },
                     ),
                   ),
                   const SizedBox(height: 22),
-
-                  // Workout Programs + Sortare
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Workout Programs',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
+                      const Text('Workout Programs',
+                          style: TextStyle(
+                              fontSize: 18, fontWeight: FontWeight.bold)),
                       PopupMenuButton<SortOption>(
                         onSelected: cubit.updateSortOption,
-                        itemBuilder: (context) => SortOption.values
-                            .map(
-                              (option) => PopupMenuItem(
-                            value: option,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  state.sortOption == option
-                                      ? Icons.radio_button_checked
-                                      : Icons.radio_button_off,
-                                  size: 16,
-                                  color: const Color(0xFF20C766),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(option.label,
-                                    style: const TextStyle(fontSize: 13)),
-                              ],
-                            ),
-                          ),
-                        )
+                        itemBuilder: (_) => SortOption.values
+                            .map((opt) => PopupMenuItem(
+                          value: opt,
+                          child: Text(opt.label,
+                              style: const TextStyle(fontSize: 13)),
+                        ))
                             .toList(),
                         child: const Row(
                           children: [
                             Icon(Icons.sort, size: 18, color: Color(0xFF20C766)),
                             SizedBox(width: 4),
-                            Text(
-                              'Sort',
-                              style: TextStyle(
-                                color: Color(0xFF20C766),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                            Text('Sort',
+                                style: TextStyle(
+                                    color: Color(0xFF20C766),
+                                    fontWeight: FontWeight.w600)),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
-
-                  // Filtre dinamice din `workoutPrograms.filters`
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
-                      children: filters.map((filter) {
-                        final isSelected = state.selectedFilterId == filter.id;
+                      children: dashboard.filters.map((filter) {
+                        final selected = state.selectedFilterId == filter.id;
                         return GestureDetector(
                           onTap: () => cubit.selectFilter(filter.id),
                           child: Container(
                             margin: const EdgeInsets.only(right: 8),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
+                                horizontal: 16, vertical: 8),
                             decoration: BoxDecoration(
-                              color: isSelected
+                              color: selected
                                   ? const Color(0xFF20C766)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: isSelected
+                                color: selected
                                     ? const Color(0xFF20C766)
                                     : Colors.grey.shade300,
                               ),
@@ -421,9 +359,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Text(
                               filter.name,
                               style: TextStyle(
-                                color: isSelected ? Colors.white : Colors.grey,
+                                color: selected ? Colors.white : Colors.grey,
                                 fontSize: 13,
-                                fontWeight: isSelected
+                                fontWeight: selected
                                     ? FontWeight.bold
                                     : FontWeight.normal,
                               ),
@@ -434,32 +372,22 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 15),
-
-                  // Stare Empty vs Stare Success
                   if (state is FitnessEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 40),
                       child: Center(
                         child: Column(
                           children: [
-                            Icon(Icons.search_off,
-                                size: 48, color: Colors.grey.shade400),
+                            Text(state.message,
+                                style: const TextStyle(color: Colors.grey)),
                             const SizedBox(height: 12),
-                            Text(
-                              state.message,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(color: Colors.grey, fontSize: 14),
-                            ),
-                            const SizedBox(height: 14),
                             OutlinedButton(
                               onPressed: () {
                                 _searchController.clear();
                                 cubit.resetFilters();
                               },
-                              child: const Text(
-                                'Resetează filtrele',
-                                style: TextStyle(color: Color(0xFF20C766)),
-                              ),
+                              child: const Text('Resetează filtrele',
+                                  style: TextStyle(color: Color(0xFF20C766))),
                             ),
                           ],
                         ),
@@ -481,12 +409,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         final program = state.filteredPrograms[index];
                         return WorkoutProgramCard(
                           program: program,
-                          onTap: () => _openProgramDetails(context, program),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  WorkoutDetailScreen(programId: program.id),
+                            ),
+                          ),
                           onFavoriteToggle: () =>
                               cubit.toggleProgramFavorite(program.id),
                         );
                       },
                     ),
+                  const SizedBox(height: 70),
                 ],
               ),
             );

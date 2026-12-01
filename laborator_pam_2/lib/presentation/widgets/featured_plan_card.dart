@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../models/fitness_data_model.dart';
+import '../../domain/entities/fitness_entities.dart';
 
 class FeaturedPlanCard extends StatelessWidget {
-  final FeaturedPlanItem plan;
+  final FeaturedPlanEntity plan;
   final VoidCallback onTap;
 
   const FeaturedPlanCard({
@@ -36,28 +36,10 @@ class FeaturedPlanCard extends StatelessWidget {
                 child: Image.network(
                   plan.imageUrl,
                   fit: BoxFit.cover,
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) return child;
-                    return Container(
-                      color: Colors.grey.shade900,
-                      child: const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Color(0xFF20C766),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      color: Colors.grey.shade800,
-                      child: const Icon(Icons.fitness_center, color: Colors.white54),
-                    );
-                  },
+                  errorBuilder: (_, __, ___) => Container(
+                    color: Colors.grey.shade800,
+                    child: const Icon(Icons.fitness_center, color: Colors.white54),
+                  ),
                 ),
               ),
             ),
@@ -86,17 +68,14 @@ class FeaturedPlanCard extends StatelessWidget {
                       const Icon(Icons.calendar_today_outlined,
                           color: Colors.grey, size: 13),
                       const SizedBox(width: 4),
-                      Text(
-                        plan.duration,
-                        style: const TextStyle(color: Colors.grey, fontSize: 11),
-                      ),
+                      Text(plan.duration,
+                          style: const TextStyle(color: Colors.grey, fontSize: 11)),
                       const SizedBox(width: 8),
-                      const Icon(Icons.fitness_center, color: Colors.grey, size: 13),
+                      const Icon(Icons.fitness_center,
+                          color: Colors.grey, size: 13),
                       const SizedBox(width: 4),
-                      Text(
-                        plan.frequency,
-                        style: const TextStyle(color: Colors.grey, fontSize: 11),
-                      ),
+                      Text(plan.frequency,
+                          style: const TextStyle(color: Colors.grey, fontSize: 11)),
                     ],
                   ),
                   const SizedBox(height: 15),
@@ -108,12 +87,11 @@ class FeaturedPlanCard extends StatelessWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     ),
-                    child: Text(
-                      plan.actionLabel,
-                      style: const TextStyle(fontSize: 12),
-                    ),
+                    child: Text(plan.actionLabel,
+                        style: const TextStyle(fontSize: 12)),
                   ),
                 ],
               ),

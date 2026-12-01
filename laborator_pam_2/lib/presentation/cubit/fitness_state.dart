@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import '../models/fitness_data_model.dart';
+import '../../domain/entities/fitness_entities.dart';
 
 enum SortOption {
   none('Implicit'),
@@ -44,12 +44,14 @@ class FitnessLoading extends FitnessState {
 }
 
 class FitnessSuccess extends FitnessState {
-  final FitnessAppData appData;
-  final List<WorkoutProgramItem> filteredPrograms;
+  final FitnessDashboardEntity dashboard;
+  final List<WorkoutProgramEntity> filteredPrograms;
+  final bool isSubmitting;
 
   const FitnessSuccess({
-    required this.appData,
+    required this.dashboard,
     required this.filteredPrograms,
+    this.isSubmitting = false,
     super.searchQuery,
     super.selectedFilterId,
     super.sortOption,
@@ -58,18 +60,19 @@ class FitnessSuccess extends FitnessState {
 
   @override
   List<Object?> get props => [
-    appData,
+    dashboard,
     filteredPrograms,
+    isSubmitting,
     ...super.props,
   ];
 }
 
 class FitnessEmpty extends FitnessState {
-  final FitnessAppData appData;
+  final FitnessDashboardEntity dashboard;
   final String message;
 
   const FitnessEmpty({
-    required this.appData,
+    required this.dashboard,
     required this.message,
     super.searchQuery,
     super.selectedFilterId,
@@ -78,7 +81,7 @@ class FitnessEmpty extends FitnessState {
   });
 
   @override
-  List<Object?> get props => [appData, message, ...super.props];
+  List<Object?> get props => [dashboard, message, ...super.props];
 }
 
 class FitnessError extends FitnessState {
