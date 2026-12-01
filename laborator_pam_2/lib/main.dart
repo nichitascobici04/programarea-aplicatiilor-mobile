@@ -1,22 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'cubit/fitness_cubit.dart';
-import 'screens/home_screen.dart';
-import 'services/fitness_repository.dart';
+import 'data/datasources/fitness_remote_datasource.dart';
+import 'data/repositories/fitness_repository_impl.dart';
+import 'domain/usecases/create_workout_usecase.dart';
+import 'domain/usecases/delete_workout_usecase.dart';
+import 'domain/usecases/get_fitness_data_usecase.dart';
+import 'domain/usecases/toggle_favorite_usecase.dart';
+import 'presentation/cubit/fitness_cubit.dart';
+import 'presentation/screens/home_screen.dart';
 
 void main() {
-  runApp(const FitnessApp());
+  runApp(const FitnessCleanApp());
 }
 
-class FitnessApp extends StatelessWidget {
-  const FitnessApp({super.key});
+class FitnessCleanApp extends StatelessWidget {
+  const FitnessCleanApp({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final remoteDataSource = FitnessRemoteDataSourceImpl();
+    final repository = FitnessRepositoryImpl(remoteDataSource: remoteDataSource);
+
     return BlocProvider(
-      create: (_) => FitnessCubit(FitnessRepository())..loadData(),
+      create: (_) => FitnessCubit(
+        getFitnessDataUseCase: GetFitnessDataUseCase(repository),
+        createWorkoutProgramUseCase: CreateWorkoutProgramUseCase(repository),
+        toggleFavoriteUseCase: ToggleFavoriteUseCase(repository),
+        deleteWorkoutProgramUseCase: DeleteWorkoutProgramUseCase(repository),
+      )..loadDashboard(),
       child: MaterialApp(
-        title: 'Fitness UI - Lab 3',
+        title: 'Fitness Clean Architecture - Lab 4',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           scaffoldBackgroundColor: const Color(0xFFFAFAFA),
